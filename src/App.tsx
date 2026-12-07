@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from '@/components/ui/sonner'
 import { usePlanner, useLayoutKind } from '@/features/planner/usePlanner'
+import { ServerGate } from '@/features/shell/ServerGate'
 import { DesktopLayout } from '@/features/shell/layouts/DesktopLayout'
 import { MobileLayout } from '@/features/shell/layouts/MobileLayout'
 import { TabletLayout } from '@/features/shell/layouts/TabletLayout'
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Planner />
+      <ServerGate />
       <Toaster position="top-center" />
     </QueryClientProvider>
   )

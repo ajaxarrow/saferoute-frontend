@@ -17,6 +17,7 @@ const previewRoutes = [
 let previewCalls = 0
 let planHandler: Parameters<typeof http.post>[1]
 const server = setupServer(
+  http.get('http://localhost:8000/api/health/', () => HttpResponse.json({ status: 'ok' })),
   geocodeHandler({ denv: [DENVER], los: [LOS_ANGELES] }),
   http.post('http://localhost:8000/api/routes/', () => {
     previewCalls++
@@ -32,6 +33,12 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
+/** The app is blocked until the health check passes. */
+async function renderApp() {
+  render(<App />)
+  await waitFor(() => expect(screen.queryByText('Starting SafeRoute…')).not.toBeInTheDocument())
+}
+
 async function fillAndSubmit() {
   const user = userEvent.setup()
   for (const [field, typed, option] of [['From', 'los', 'Los Angeles'], ['To', 'denv', 'Denver']] as const) {
@@ -44,7 +51,7 @@ async function fillAndSubmit() {
 
 describe('App', () => {
   it('previews the candidate routes on the map as soon as both places are chosen', async () => {
-    render(<App />)
+    await renderApp()
     const user = userEvent.setup()
     await user.type(screen.getByRole('combobox', { name: 'From' }), 'los')
     await user.click(await screen.findByRole('option', { name: /Los Angeles/ }))
@@ -56,7 +63,7 @@ describe('App', () => {
   })
 
   it('clears the preview when a place is removed', async () => {
-    render(<App />)
+    await renderApp()
     const user = userEvent.setup()
     await user.type(screen.getByRole('combobox', { name: 'From' }), 'los')
     await user.click(await screen.findByRole('option', { name: /Los Angeles/ }))
@@ -69,7 +76,7 @@ describe('App', () => {
 
   it('shows the recommendation and all route cards after a successful search', async () => {
     planHandler = () => HttpResponse.json(sample)
-    render(<App />)
+    await renderApp()
     await fillAndSubmit()
     expect(await screen.findByRole('heading', { name: /take route 2/i })).toBeInTheDocument()
     expect(within(screen.getByRole('radiogroup', { name: 'Route comparison' })).getAllByRole('radio')).toHaveLength(3)
@@ -79,7 +86,7 @@ describe('App', () => {
 
   it('shows the server message in the form and no results when no route exists', async () => {
     planHandler = () => HttpResponse.json({ error: { code: 'no_route', message: 'No truck route found between these places.' } }, { status: 422 })
-    render(<App />)
+    await renderApp()
     await fillAndSubmit()
     expect(await screen.findByText('No truck route found between these places.')).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Route comparison' })).not.toBeInTheDocument()
@@ -87,7 +94,7 @@ describe('App', () => {
 
   it('lets the driver go back and edit the trip after results arrive', async () => {
     planHandler = () => HttpResponse.json(sample)
-    render(<App />)
+    await renderApp()
     const user = await fillAndSubmit()
     await screen.findByRole('heading', { name: /take route 2/i })
     await user.click(screen.getByRole('button', { name: /edit trip/i }))
@@ -97,7 +104,7 @@ describe('App', () => {
 
   it('offers a way back to the results while editing', async () => {
     planHandler = () => HttpResponse.json(sample)
-    render(<App />)
+    await renderApp()
     const user = await fillAndSubmit()
     await screen.findByRole('heading', { name: /take route 2/i })
     await user.click(screen.getByRole('button', { name: /edit trip/i }))
